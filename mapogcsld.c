@@ -867,8 +867,12 @@ int msSLDParseNamedLayer(CPLXMLNode *psRoot, layerObj *psLayer)
           }
           psElseFilter = CPLGetXMLNode(psRule, "ElseFilter");
           if (psElseFilter) {
+            nClassBeforeRule = psLayer->numclasses;
             msSLDParseRule(psRule, psLayer);
-            _SLDApplyRuleValues(psRule, psLayer, 1);
+            nClassAfterRule = psLayer->numclasses;
+            nNewClasses = nClassAfterRule - nClassBeforeRule;
+            if (nNewClasses > 0)
+              _SLDApplyRuleValues(psRule, psLayer, nNewClasses);
           }
           psRule = psRule->psNext;
 
