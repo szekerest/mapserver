@@ -1762,6 +1762,26 @@ char *msGetEncodedString(const char *string, const char *encoding)
 #endif
 }
 
+/************************************************************************/
+/*                           msStringUnescape()                          */
+/************************************************************************/
+
+/* Replace each doubled occurrence of chEscapeChar with one occurrence. */
+void msStringUnescape(char *pszString, char chEscapeChar)
+{
+  char *pszDest = pszString;
+
+  for (; *pszString; ++pszString, ++pszDest) {
+    if (pszString[0] == chEscapeChar && pszString[1] == chEscapeChar) {
+      *pszDest = chEscapeChar;
+      ++pszString;
+    } else {
+      *pszDest = *pszString;
+    }
+  }
+  *pszDest = '\0';
+}
+
 
 char* msConvertWideStringToUTF8 (const wchar_t* string, const char* encoding)
 {

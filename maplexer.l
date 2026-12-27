@@ -536,31 +536,33 @@ char path[MS_MAXPATHLEN];
   /* attribute binding - data cellsize */
   return(MS_TOKEN_BINDING_DATA_CELLSIZE);
 }
-<EXPRESSION_STRING>\[[^\]]*\] {
+<EXPRESSION_STRING>\[(?:\]\]|[^\]])*\] {
   /* attribute binding - numeric (no quotes) */
   msyytext++;
   msyytext[strlen(msyytext)-1] = '\0';
   MS_LEXER_STRING_REALLOC(msyystring_buffer, strlen(msyytext), 
                           msyystring_buffer_size, msyystring_buffer_ptr);
   strcpy(msyystring_buffer, msyytext);
+  msStringUnescape(msyystring_buffer, ']');
   return(MS_TOKEN_BINDING_DOUBLE);
 }
-<EXPRESSION_STRING>\"\[[^\"]*\]\"|\'\[[^\']*\]\' {
+<EXPRESSION_STRING>\"\[(?:\"\"|[^\"])*\]\"|\'\[(?:\'\'|[^\'])*\]\' {
   /* attribute binding - string (single or double quotes) */
-  msyytext+=2;
   msyytext[strlen(msyytext)-2] = '\0';
-  MS_LEXER_STRING_REALLOC(msyystring_buffer, strlen(msyytext), 
+  MS_LEXER_STRING_REALLOC(msyystring_buffer, strlen(msyytext),
                           msyystring_buffer_size, msyystring_buffer_ptr);
-  strcpy(msyystring_buffer, msyytext);
+  strcpy(msyystring_buffer, msyytext + 2);
+  msStringUnescape(msyystring_buffer, msyytext[0]);
   return(MS_TOKEN_BINDING_STRING);
 }
-<EXPRESSION_STRING>\`\[[^\`]*\]\` {
+<EXPRESSION_STRING>\`\[(?:\`\`|[^\`])*\]\` {
   /* attribute binding - time */
   msyytext+=2;
   msyytext[strlen(msyytext)-2] = '\0';
   MS_LEXER_STRING_REALLOC(msyystring_buffer, strlen(msyytext),
                           msyystring_buffer_size, msyystring_buffer_ptr);
   strcpy(msyystring_buffer, msyytext);
+  msStringUnescape(msyystring_buffer, '`');
   return(MS_TOKEN_BINDING_TIME);
 }
 

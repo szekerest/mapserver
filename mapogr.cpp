@@ -2020,7 +2020,7 @@ char *msOGRGetToken(layerObj* layer, tokenListNodeObjPtr *node) {
         break;
     }
     case MS_TOKEN_BINDING_INTEGER: {
-        char *stresc = msOGRGetQuotedItem(layer, n->tokenval.bindval.item);
+        char *stresc = msLayerEscapePropertyName(layer, n->tokenval.bindval.item);
         nOutSize = strlen(stresc)+ 20;
         out = (char *)msSmallMalloc(nOutSize);
 
@@ -2034,17 +2034,17 @@ char *msOGRGetToken(layerObj* layer, tokenListNodeObjPtr *node) {
                              EQUAL(type, "Long") ||
                              EQUAL(type, "Real")) )
         {
-            snprintf(out, nOutSize, "%s", stresc);
+            snprintf(out, nOutSize, "\"%s\"", stresc);
         }
         else
         {
-            snprintf(out, nOutSize, "CAST(%s AS integer)", stresc);
+            snprintf(out, nOutSize, "CAST(\"%s\" AS integer)", stresc);
         }
         msFree(stresc);
         break;
     }
     case MS_TOKEN_BINDING_STRING: {
-        char *stresc = msOGRGetQuotedItem(layer, n->tokenval.bindval.item);
+        char *stresc = msLayerEscapePropertyName(layer, n->tokenval.bindval.item);
         nOutSize = strlen(stresc) + 30;
         out = (char *)msSmallMalloc(nOutSize);
 
@@ -2056,29 +2056,29 @@ char *msOGRGetToken(layerObj* layer, tokenListNodeObjPtr *node) {
         // prevent using database indexes, such as for SQlite
         if( type != NULL && EQUAL(type, "Character") )
         {
-            snprintf(out, nOutSize, "%s", stresc);
+            snprintf(out, nOutSize, "\"%s\"", stresc);
         }
         else
         {
-            snprintf(out, nOutSize, "CAST(%s AS text)", stresc);
+            snprintf(out, nOutSize, "CAST(\"%s\" AS text)", stresc);
         }
         msFree(stresc);
         break;
     }
     case MS_TOKEN_BINDING_TIME: {
         // won't get here unless col is parsed as time and they are not
-        char *stresc = msOGRGetQuotedItem(layer, n->tokenval.bindval.item);
+        char *stresc = msLayerEscapePropertyName(layer, n->tokenval.bindval.item);
         nOutSize = strlen(stresc)+ 10;
         out = (char *)msSmallMalloc(nOutSize);
-        snprintf(out, nOutSize, "%s", stresc);
+        snprintf(out, nOutSize, "\"%s\"", stresc);
         msFree(stresc);
         break;
     }
     case MS_TOKEN_BINDING_SHAPE: {
-        char *stresc = msOGRGetQuotedItem(layer, OGR_L_GetGeometryColumn(info->hLayer)); // which geom field??
+        char *stresc = msLayerEscapePropertyName(layer, OGR_L_GetGeometryColumn(info->hLayer)); // which geom field??
         nOutSize = strlen(stresc)+ 10;
         out = (char *)msSmallMalloc(nOutSize);
-        snprintf(out, nOutSize, "%s", stresc);
+        snprintf(out, nOutSize, "\"%s\"", stresc);
         msFree(stresc);
         break;
     }
@@ -3746,8 +3746,11 @@ static std::string msOGRTranslatePartialInternal(layerObj* layer,
         case MS_TOKEN_BINDING_STRING:
         case MS_TOKEN_BINDING_TIME:
         {
-            char* pszTmp = msOGRGetQuotedItem(layer, expr->m_osVal.c_str());
-            std::string osRet(pszTmp);
+            char* pszTmp = msLayerEscapePropertyName(layer, expr->m_osVal.c_str());
+            std::string osRet;
+            osRet += '"';
+            osRet += pszTmp;
+            osRet += '"';
             msFree(pszTmp);
             return osRet;
         }

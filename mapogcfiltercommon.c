@@ -37,12 +37,31 @@
 
 #ifdef USE_OGR
 
+static char *FLTEscapePropertyName(const char *pszString, char chEscapeChar)
+{
+  const char *pszSrc;
+  char *pszEscaped, *pszDst;
+
+  if (!pszString)
+    return msStrdup("");
+
+  pszEscaped = (char *)msSmallMalloc(strlen(pszString) * 2 + 1);
+  pszDst = pszEscaped;
+  for (pszSrc = pszString; *pszSrc; pszSrc++) {
+    *pszDst++ = *pszSrc;
+    if (*pszSrc == chEscapeChar)
+      *pszDst++ = chEscapeChar;
+  }
+  *pszDst = '\0';
+  return pszEscaped;
+}
+
 char *FLTGetIsLikeComparisonCommonExpression(FilterEncodingNode *psFilterNode)
 {
   const size_t bufferSize = 1024;
   char szBuffer[1024];
   char szTmp[512];
-  char *pszValue = NULL;
+  char *pszValue = NULL, *pszEscapedPropertyName = NULL;
 
   const char *pszWild = NULL;
   const char *pszSingle = NULL;
@@ -78,7 +97,9 @@ char *FLTGetIsLikeComparisonCommonExpression(FilterEncodingNode *psFilterNode)
   strlcat(szBuffer, szTmp, bufferSize);
 
   /* attribute */
-  strlcat(szBuffer, psFilterNode->psLeftNode->pszValue, bufferSize);
+  pszEscapedPropertyName = FLTEscapePropertyName(psFilterNode->psLeftNode->pszValue, '"');
+  strlcat(szBuffer, pszEscapedPropertyName, bufferSize);
+  msFree(pszEscapedPropertyName);
   szBuffer[strlen(szBuffer)] = '\0';
 
   /* #3521 */
@@ -182,7 +203,7 @@ char *FLTGetIsBetweenComparisonCommonExpresssion(FilterEncodingNode *psFilterNod
   int nBounds = 0;
   int bString=0;
   int bDateTime = 0;
-  char *pszExpression=NULL, *pszTmpEscaped;
+  char *pszExpression=NULL, *pszTmpEscaped, *pszEscapedPropertyName;
 
   if (!psFilterNode || !(strcasecmp(psFilterNode->pszValue, "PropertyIsBetween") == 0))
     return NULL;
@@ -232,7 +253,10 @@ char *FLTGetIsBetweenComparisonCommonExpresssion(FilterEncodingNode *psFilterNod
     sprintf(szBuffer, "%s", "([");
   pszExpression = msStringConcatenate(pszExpression, szBuffer);
   
-  pszExpression = msStringConcatenate(pszExpression, psFilterNode->psLeftNode->pszValue);
+  pszEscapedPropertyName = FLTEscapePropertyName(psFilterNode->psLeftNode->pszValue,
+                                                  bString ? '"' : ']');
+  pszExpression = msStringConcatenate(pszExpression, pszEscapedPropertyName);
+  msFree(pszEscapedPropertyName);
 
   if (bString)
     sprintf(szBuffer, "%s", "]\" ");
@@ -271,7 +295,10 @@ char *FLTGetIsBetweenComparisonCommonExpresssion(FilterEncodingNode *psFilterNod
   pszExpression = msStringConcatenate(pszExpression, szBuffer);
 
   /* attribute */
-  pszExpression = msStringConcatenate(pszExpression, psFilterNode->psLeftNode->pszValue);
+  pszEscapedPropertyName = FLTEscapePropertyName(psFilterNode->psLeftNode->pszValue,
+                                                  bString ? '"' : ']');
+  pszExpression = msStringConcatenate(pszExpression, pszEscapedPropertyName);
+  msFree(pszEscapedPropertyName);
 
   if (bString)
     sprintf(szBuffer, "%s", "]\" ");
@@ -309,7 +336,7 @@ char *FLTGetIsBetweenComparisonCommonExpresssion(FilterEncodingNode *psFilterNod
 char *FLTGetBinaryComparisonCommonExpression(FilterEncodingNode *psFilterNode, layerObj *lp)
 {
   char szTmp[1024];
-  char *pszExpression = NULL, *pszTmpEscaped;
+  char *pszExpression = NULL, *pszTmpEscaped, *pszEscapedPropertyName;
   int bString;
   int bDateTime;
 
@@ -345,7 +372,10 @@ char *FLTGetBinaryComparisonCommonExpression(FilterEncodingNode *psFilterNode, l
   else
     sprintf(szTmp,  "%s","([");
   pszExpression = msStringConcatenate(pszExpression, szTmp);
-  pszExpression = msStringConcatenate(pszExpression, psFilterNode->psLeftNode->pszValue);
+  pszEscapedPropertyName = FLTEscapePropertyName(psFilterNode->psLeftNode->pszValue,
+                                                  bString ? '"' : ']');
+  pszExpression = msStringConcatenate(pszExpression, pszEscapedPropertyName);
+  msFree(pszEscapedPropertyName);
   
   if (bString)
     sprintf(szTmp,  "%s","]\" ");
@@ -643,6 +673,7 @@ char *FLTGetFeatureIdCommonExpression(FilterEncodingNode *psFilterNode, layerObj
       if (tokens && nTokens > 0) {
         for (i=0; i<nTokens; i++) {
           char *pszTmp = NULL;
+          char *pszEscapedPropertyName = NULL;
           int bufferSize = 0;
           const char* pszId = tokens[i];
           const char* pszDot = strrchr(pszId, '.');
@@ -655,14 +686,17 @@ char *FLTGetFeatureIdCommonExpression(FilterEncodingNode *psFilterNode, layerObj
           }
 
           if (bString) {
-            bufferSize = 11+strlen(pszId)+strlen(pszAttribute)+1;
+            pszEscapedPropertyName = FLTEscapePropertyName(pszAttribute, '"');
+            bufferSize = 11+strlen(pszId)+strlen(pszEscapedPropertyName)+1;
             pszTmp = (char *)msSmallMalloc(bufferSize);
-            snprintf(pszTmp, bufferSize, "(\"[%s]\" ==\"%s\")" , pszAttribute, pszId);
+            snprintf(pszTmp, bufferSize, "(\"[%s]\" ==\"%s\")" , pszEscapedPropertyName, pszId);
           } else {
-            bufferSize = 8+strlen(pszId)+strlen(pszAttribute)+1;
+            pszEscapedPropertyName = FLTEscapePropertyName(pszAttribute, ']');
+            bufferSize = 8+strlen(pszId)+strlen(pszEscapedPropertyName)+1;
             pszTmp = (char *)msSmallMalloc(bufferSize);
-            snprintf(pszTmp, bufferSize, "([%s] == %s)" , pszAttribute, pszId);
+            snprintf(pszTmp, bufferSize, "([%s] == %s)" , pszEscapedPropertyName, pszId);
           }
+          msFree(pszEscapedPropertyName);
 
           if (pszExpression != NULL)
             pszExpression = msStringConcatenate(pszExpression, " OR ");
